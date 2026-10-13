@@ -101,17 +101,22 @@ function runOverSsh(target, script, label) {
 
 (async () => {
   // Refuse to deploy what has not been pushed: the boxes pull from origin, not from here.
+  // Checked against the repo being deployed — not the one this script happens to live in,
+  // which is a different repo and whose state says nothing about the site.
+  const SAMOCHODY_REPO = process.env.SAMOCHODY_REPO || 'C:/Users/rno/Desktop/samochody.be/test two';
   try {
     const unpushed = execFileSync('git', ['log', '--oneline', 'origin/main..HEAD'], {
-      cwd: process.cwd(),
+      cwd: SAMOCHODY_REPO,
       encoding: 'utf8',
     }).trim();
     if (unpushed) {
-      console.error('Masz niewypchnięte commity — najpierw git push origin HEAD:main\n' + unpushed);
+      console.error(
+        `Niewypchnięte commity w ${SAMOCHODY_REPO} — najpierw git push origin HEAD:main\n${unpushed}`
+      );
       process.exit(1);
     }
-  } catch {
-    // Not run from a checkout of that repo; the caller knows what they are doing.
+  } catch (e) {
+    console.warn(`(nie sprawdzono niewypchniętych commitów: ${e.message.split('\n')[0]})`);
   }
 
   if (only !== 'worker') {
