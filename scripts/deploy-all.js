@@ -19,7 +19,9 @@ const { Client } = require('ssh2');
 const { execFileSync } = require('child_process');
 
 const MAIN = { host: '206.189.48.240', user: 'root', key: `${process.env.USERPROFILE || process.env.HOME}/.ssh/claude_deploy` };
-const WORKER = { host: '209.38.221.144', user: 'root', pass: 'HasloDo1!Ocean' };
+// 2026-10-22: oba serwery tylko na klucz. Haslo roota zostalo wylaczone w sshd,
+// bo port 22 lapal setki prob logowania na dobe.
+const WORKER = { host: '209.38.221.144', user: 'root', key: `${process.env.USERPROFILE || process.env.HOME}/.ssh/claude_deploy` };
 
 /** Files both boxes keep modified on purpose; a merge trips over them unless they are parked. */
 const LOCAL_EDITS = [
