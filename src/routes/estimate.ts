@@ -181,7 +181,16 @@ router.post('/', async (req: Request, res: Response) => {
     };
 
     // Expiry and the size cap are the cache's own business now.
-    cache.set(cacheKey, response);
+    //
+    // An empty answer is not kept. Otomoto serves a 200 with no listings when the proxy IP
+    // is being challenged, and storing that for a day turns a blip into "brak ofert" until
+    // tomorrow: a Ford Kuga valued fine in the browser and came back empty from the panel,
+    // because a failed search earlier that hour had been cached as a result.
+    if ((stats?.count ?? 0) > 0) {
+      cache.set(cacheKey, response);
+    } else {
+      console.log('[API] Empty result — not cached (a blocked page looks the same as no offers)');
+    }
 
     res.json(response);
   } catch (error: any) {
