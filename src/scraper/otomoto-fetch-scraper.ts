@@ -44,10 +44,21 @@ function buildFetchHeaders(): Record<string, string> {
   };
 }
 
-function buildProxyUrl(): string | null {
+/**
+ * The proxy password pins one IP for 30 minutes (`_session-…_lifetime-30m`). Useful while
+ * paging through one search, ruinous once Otomoto has flagged that IP: every search for the
+ * next half hour got the challenge page - 37 of 39 valuations on 9 Nov 2026. A retry has to
+ * ask for a different session, or it just asks the same blocked IP again.
+ */
+export function withFreshSession(pass: string): string {
+  const id = Math.random().toString(36).slice(2, 10);
+  return /_session-[^_]+/.test(pass) ? pass.replace(/_session-[^_]+/, `_session-${id}`) : pass;
+}
+
+function buildProxyUrl(freshSession = false): string | null {
   const proxyUrl = process.env.PROXY_URL;
   const proxyUser = process.env.PROXY_USER;
-  const proxyPass = process.env.PROXY_PASS;
+  const proxyPass = freshSession && process.env.PROXY_PASS ? withFreshSession(process.env.PROXY_PASS) : process.env.PROXY_PASS;
   if (!proxyUrl) return null;
   // Strip any existing scheme — PROXY_URL may be "host:port" or "http://host:port"
   const bare = proxyUrl.replace(/^https?:\/\//, '');
@@ -57,8 +68,8 @@ function buildProxyUrl(): string | null {
   return `http://${bare}`;
 }
 
-async function fetchPage(url: string, retries = 3): Promise<string | null> {
-  const proxyUrlStr = buildProxyUrl();
+async function fetchPage(url: string, retries = 3, freshSession = false): Promise<string | null> {
+  const proxyUrlStr = buildProxyUrl(freshSession);
 
   // Build fetch options — proxy via undici if available
   const fetchOptions: any = {
@@ -88,7 +99,7 @@ async function fetchPage(url: string, retries = 3): Promise<string | null> {
   return null;
 }
 
-function extractNextData(html: string): { listings: ListingData[]; totalCount: number } | null {
+export function extractNextData(html: string): { listings: ListingData[]; totalCount: number } | null {
   // Extract __NEXT_DATA__ JSON from <script id="__NEXT_DATA__" type="application/json">...</script>
   const match = html.match(/<script[^>]+id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
   if (!match) return null;
@@ -98,12 +109,19 @@ function extractNextData(html: string): { listings: ListingData[]; totalCount: n
     const urqlState = data?.props?.pageProps?.urqlState;
     if (!urqlState) return null;
 
+    // A search that matches nothing still comes as a normal page with an empty advertSearch.
+    // It used to be read as "no data" - the same as a challenge page - so every empty search
+    // was retried and then handed to Chrome through the proxy (2 Dec 2026: a Bipper and a 1.0
+    // Touran "blocked" on every rung, when Otomoto simply had none).
+    let emptySearch = false;
+
     for (const key of Object.keys(urqlState)) {
       const entry = urqlState[key];
       if (typeof entry?.data !== 'string' || !entry.data.includes('advertSearch')) continue;
 
       const parsed = JSON.parse(entry.data);
       const edges = parsed?.advertSearch?.edges;
+      if (Array.isArray(edges) && edges.length === 0) emptySearch = true;
       if (!Array.isArray(edges) || edges.length === 0) continue;
 
       const totalCount = parsed?.advertSearch?.totalCount || 0;
@@ -170,7 +188,7 @@ function extractNextData(html: string): { listings: ListingData[]; totalCount: n
       return { listings, totalCount };
     }
 
-    return null;
+    return emptySearch ? { listings: [], totalCount: 0 } : null;
   } catch {
     return null;
   }
@@ -190,7 +208,15 @@ export async function scrapeOtomotoFast(
     const url = buildOtomotoUrl(params, pageNum);
     console.log(`[FetchScraper] Page ${pageNum}: ${url}`);
 
-    const html = await fetchPage(url);
+    let html = await fetchPage(url);
+    // A challenge page (no __NEXT_DATA__) was a quarter of all searches in a test of 426 on
+    // 2 Dec 2026. It is usually one IP having a bad moment: one pause and a fresh
+    // connection - and so a fresh proxy IP - is far cheaper than starting Chrome for it.
+    if (!html || !extractNextData(html)) {
+      console.log(`[FetchScraper] Page ${pageNum}: blocked or empty, one retry on a fresh proxy IP`);
+      await new Promise(r => setTimeout(r, 2000));
+      html = await fetchPage(url, 3, true);
+    }
 
     if (!html) {
       if (pageNum === 1) {

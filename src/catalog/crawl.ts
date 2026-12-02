@@ -2,7 +2,7 @@ import { extractCategory } from './extract';
 import { validateCategory, Problem } from './validate';
 import { mergeBrand } from './merge';
 import { PageFetcher, categoryUrl, brandUrl } from './fetch-page';
-import { Catalog, CATEGORY_IDS, CategoryId, emptyCatalog } from './types';
+import { Catalog, CATALOG_CATEGORY_IDS, CatalogCategoryId as CategoryId, emptyCatalog } from './types';
 
 export interface CrawlOptions {
   fetchPage: PageFetcher;
@@ -43,7 +43,7 @@ export async function crawlCatalog(options: CrawlOptions): Promise<CrawlResult> 
   let catalog = emptyCatalog();
   const problems: Problem[] = [];
 
-  for (const categoryId of CATEGORY_IDS) {
+  for (const categoryId of CATALOG_CATEGORY_IDS) {
     const crawledAt = now();
     let html: string;
     try {

@@ -5,7 +5,7 @@ import { validateCategory } from '../catalog/validate';
 import { mergeBrand } from '../catalog/merge';
 import { brandsModelsJs, generationsJs } from '../catalog/js-files';
 import { fetchOtomotoPage, PageFetcher, brandUrl } from '../catalog/fetch-page';
-import { CategoryId, isCategoryId, emptyCatalog } from '../catalog/types';
+import { CatalogCategoryId as CategoryId, isCatalogCategoryId as isCategoryId, emptyCatalog } from '../catalog/types';
 
 /** One refresh per brand per 10 minutes — the page is public and each refresh costs a proxy request. */
 export const REFRESH_COOLDOWN_MS = 10 * 60 * 1000;

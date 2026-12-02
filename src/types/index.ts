@@ -2,7 +2,11 @@ export interface SearchParams {
   brand: string;
   model: string;
   /** Otomoto section to search. Defaults to passenger cars when absent. */
-  category?: 'osobowe' | 'motocykle-i-quady';
+  category?: 'osobowe' | 'motocykle-i-quady' | 'dostawcze';
+  /** Put the engine capacity into the Otomoto URL instead of only post-filtering 64 adverts. */
+  capacityInUrl?: boolean;
+  /** ±cc a listing may differ from the asked capacity. Default 5. */
+  engineCapacityTolerance?: number;
   /** The model slug Otomoto actually lists, when the catalog could name it. */
   modelSlug?: string;
   generation?: string;

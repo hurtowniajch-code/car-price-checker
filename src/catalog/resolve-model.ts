@@ -1,4 +1,4 @@
-import { Catalog, CategoryId } from './types';
+import { Catalog, CategoryId, CatalogCategoryId } from './types';
 
 /**
  * Turn a model as Informex writes it into the model slug Otomoto actually lists.
@@ -47,7 +47,7 @@ export function resolveModelSlug(
   const wanted = slugify(model || '');
   if (!brandSlug || !wanted) return null;
 
-  const found = catalog?.categories?.[category]?.brands?.find((b) => b.slug === brandSlug);
+  const found = catalog?.categories?.[category as CatalogCategoryId]?.brands?.find((b) => b.slug === brandSlug);
   const models: Candidate[] = (found?.models ?? []).map((m) => ({ slug: m.slug, count: m.count }));
   if (models.length === 0) return null;
 

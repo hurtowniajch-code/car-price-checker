@@ -34,6 +34,8 @@ function getCacheKey(params: SearchParams): string {
     engineCapacities: params.engineCapacities,
     powers: params.powers,
     transmission: params.transmission?.toLowerCase(),
+    capacityInUrl: params.capacityInUrl,
+    engineCapacityTolerance: params.engineCapacityTolerance,
     damaged: params.damaged,
     trimPercent: params.trimPercent,
     category: params.category,
@@ -91,6 +93,8 @@ router.post('/', async (req: Request, res: Response) => {
     // Which Otomoto section to search. The caller may say; otherwise the catalog decides,
     // which is what stops motorcycles being looked for among passenger cars.
     category: resolvedCategory,
+    capacityInUrl: req.body.capacityInUrl === true || undefined,
+    engineCapacityTolerance: Number(req.body.engineCapacityTolerance) > 0 ? Math.min(100, Number(req.body.engineCapacityTolerance)) : undefined,
     // undefined when the catalog cannot place it, which leaves the old slugify behaviour.
     modelSlug: resolveModelSlug(brand, model, resolvedCategory, catalog) ?? undefined,
   };
@@ -162,7 +166,7 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     if (searchParams.engineCapacities && searchParams.engineCapacities.length > 0) {
-      listings = listings.filter(l => l.engineCapacity !== null && searchParams.engineCapacities!.some(c => Math.abs(l.engineCapacity! - c) <= 5));
+      listings = listings.filter(l => l.engineCapacity !== null && searchParams.engineCapacities!.some(c => Math.abs(l.engineCapacity! - c) <= (searchParams.engineCapacityTolerance ?? 5)));
     }
 
     if (searchParams.powers && searchParams.powers.length > 0) {

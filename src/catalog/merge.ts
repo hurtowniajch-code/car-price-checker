@@ -1,4 +1,4 @@
-import { Catalog, CatalogBrand, CategoryId } from './types';
+import { Catalog, CatalogBrand, CatalogCategoryId as CategoryId } from './types';
 
 export interface MergeResult {
   catalog: Catalog;

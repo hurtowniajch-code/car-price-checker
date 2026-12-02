@@ -1,4 +1,4 @@
-import { CatalogCategory, CategoryId } from './types';
+import { CatalogCategory, CatalogCategoryId as CategoryId } from './types';
 
 export interface Problem {
   check: 'minimum_size' | 'models_present' | 'totals' | 'shrink';
