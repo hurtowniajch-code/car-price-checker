@@ -22,6 +22,38 @@ const fetchOptionsBtn = document.getElementById('fetch-options-btn');
 const fuelTypeSelect = document.getElementById('fuelType');
 
 // ============================================================
+// Vehicle category: cars, motorcycles, vans
+// ============================================================
+
+// Otomoto lists vans by make only - there is no model list to pick from, the model is typed
+// (the same as Otomoto's own "Wpisz model" box). These are the makes that sell them.
+const VAN_BRANDS = ['Citroen', 'DAF', 'Dacia', 'Fiat', 'Ford', 'Hyundai', 'Isuzu', 'Iveco', 'MAN',
+  'Maxus', 'Mercedes-Benz', 'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Renault', 'Renault Trucks',
+  'Toyota', 'Volkswagen'];
+
+let category = 'osobowe';
+const CATEGORY_TEXT = {
+  osobowe: { brand: 'np. Audi, BMW...', model: 'np. A4, Golf...', capacityTolerance: null },
+  'motocykle-i-quady': { brand: 'np. Yamaha, Honda...', model: 'np. MT, CBR, Ninja...', capacityTolerance: 15 },
+  dostawcze: { brand: 'np. Fiat, Renault...', model: 'wpisz model, np. Ducato, Master', capacityTolerance: 5 },
+};
+
+/** brand -> models for the chosen category. Vans have makes but no model list. */
+function brandsMap() {
+  if (category === 'motocykle-i-quady') return typeof BRANDS_MODELS_MOTO !== 'undefined' ? BRANDS_MODELS_MOTO : {};
+  if (category === 'dostawcze') return Object.fromEntries(VAN_BRANDS.map((b) => [b, []]));
+  return BRANDS_MODELS;
+}
+function categoryBrands() {
+  return Object.keys(brandsMap()).sort((a, b) => a.localeCompare(b, 'pl'));
+}
+function categoryModels() {
+  const out = [];
+  for (const [brand, models] of Object.entries(brandsMap())) for (const model of models) out.push({ brand, model });
+  return out.sort((a, b) => a.model.localeCompare(b.model, 'pl'));
+}
+
+// ============================================================
 // Multi-select helpers (for engineCapacity and power)
 // ============================================================
 
@@ -93,7 +125,8 @@ function hideAC(list) { list.classList.remove('open'); list.innerHTML = ''; }
 function buildBrandList(filter) {
   brandAutocomplete.innerHTML = '';
   const f = filter.toLowerCase();
-  const matches = f ? ALL_BRANDS.filter(b => b.toLowerCase().includes(f)) : ALL_BRANDS;
+  const all = categoryBrands();
+  const matches = f ? all.filter(b => b.toLowerCase().includes(f)) : all;
 
   matches.forEach((brand) => {
     const li = document.createElement('li');
@@ -102,7 +135,7 @@ function buildBrandList(filter) {
       e.preventDefault();
       brandSelect.value = brand;
       hideAC(brandAutocomplete);
-      updateGenerationDropdown(brand, modelSelect.value);
+      if (category === 'osobowe') updateGenerationDropdown(brand, modelSelect.value);
     });
     brandAutocomplete.appendChild(li);
   });
@@ -114,15 +147,19 @@ function buildModelList(filter) {
   modelAutocomplete.innerHTML = '';
   const f = filter.toLowerCase();
   const brand = brandSelect.value;
-  const hasBrand = brand && BRANDS_MODELS[brand];
+  const map = brandsMap();
+  // Vans: the model is typed, there is nothing to suggest.
+  if (category === 'dostawcze') { hideAC(modelAutocomplete); return; }
+  const hasBrand = brand && map[brand];
 
   let items;
   if (hasBrand) {
-    items = BRANDS_MODELS[brand]
+    items = map[brand]
       .filter(m => !f || m.toLowerCase().includes(f))
       .map(m => ({ model: m, brand }));
   } else {
-    const filtered = f ? ALL_MODELS.filter(({ model }) => model.toLowerCase().includes(f)) : ALL_MODELS;
+    const allModels = categoryModels();
+    const filtered = f ? allModels.filter(({ model }) => model.toLowerCase().includes(f)) : allModels;
     items = filtered.slice(0, 150);
   }
 
@@ -137,9 +174,11 @@ function buildModelList(filter) {
       e.preventDefault();
       modelSelect.value = model;
       hideAC(modelAutocomplete);
-      if (!brandSelect.value || !BRANDS_MODELS[brandSelect.value]) {
+      if (!brandSelect.value || !map[brandSelect.value]) {
         brandSelect.value = b || '';
       }
+      // Generations and the pre-scraped engine options exist for cars only.
+      if (category !== 'osobowe') return;
       updateGenerationDropdown(brandSelect.value, model);
       populateOptionsFromPreScraped(brandSelect.value, model, generationSelect.value);
       autoFetchFromCache(brandSelect.value, model, generationSelect.value);
@@ -477,6 +516,7 @@ document.getElementById('reset-btn').addEventListener('click', () => {
   document.getElementById('year').value = '';
   document.getElementById('mileage').value = '';
   document.getElementById('version').value = '';
+  document.getElementById('capacityInput').value = '';
 
   // Generation
   generationSelect.innerHTML = '<option value="">-- wybierz model --</option>';
@@ -513,6 +553,24 @@ form.addEventListener('submit', async (e) => {
   await performSearch();
 });
 
+function setCategory(next) {
+  if (next === category) return;
+  category = next;
+  document.querySelectorAll('.cat-btn').forEach((b) => b.classList.toggle('active', b.dataset.cat === next));
+  const isCar = next === 'osobowe';
+  document.getElementById('generation-group').hidden = !isCar;
+  document.getElementById('capacity-ms-group').hidden = !isCar;
+  document.getElementById('power-ms-group').hidden = !isCar;
+  document.getElementById('capacity-input-group').hidden = isCar;
+  fetchOptionsBtn.hidden = !isCar;
+  document.getElementById('refreshBrandModelsBtn').hidden = !isCar;
+  brandSelect.placeholder = CATEGORY_TEXT[next].brand;
+  modelSelect.placeholder = CATEGORY_TEXT[next].model;
+  // A make or model from another category means nothing here.
+  document.getElementById('reset-btn').click();
+}
+document.querySelectorAll('.cat-btn').forEach((b) => b.addEventListener('click', () => setCategory(b.dataset.cat)));
+
 async function performSearch() {
   showLoading();
   hideError();
@@ -547,7 +605,21 @@ async function performSearch() {
     transmission: document.getElementById('transmission').value || undefined,
     damaged: document.getElementById('damaged').value || undefined,
     trimPercent: document.getElementById('trimPercent').value,
+    category,
   };
+  if (category !== 'osobowe') {
+    // No generations or scraped engine lists here: one typed capacity, asked of Otomoto itself.
+    const cc = Number(document.getElementById('capacityInput').value);
+    formData.generation = undefined;
+    formData.generationYearFrom = undefined;
+    formData.generationYearTo = undefined;
+    formData.engineCapacities = cc > 0 ? [cc] : [];
+    formData.powers = [];
+    if (cc > 0) {
+      formData.capacityInUrl = true;
+      formData.engineCapacityTolerance = CATEGORY_TEXT[category].capacityTolerance;
+    }
+  }
 
   try {
     const response = await fetch('/api/estimate', {

@@ -699,3 +699,27 @@ tbody a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Vehicle category switch (Osobowe / Motocykle / Dostawcze) */
+.category-switch {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 20px;
+}
+.cat-btn {
+  padding: 8px 18px;
+  background: #fff;
+  color: #4a90d9;
+  border: 1px solid #4a90d9;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.cat-btn + .cat-btn { border-left: none; }
+.cat-btn:first-child { border-radius: 6px 0 0 6px; }
+.cat-btn:last-child { border-radius: 0 6px 6px 0; }
+.cat-btn.active { background: #4a90d9; color: #fff; }
+.cat-btn:not(.active):hover { background: #eef4fb; }
+.form-group[hidden] { display: none; }
+@media (max-width: 420px) {
+  .cat-btn { padding: 8px 12px; font-size: 0.9rem; }
+}
