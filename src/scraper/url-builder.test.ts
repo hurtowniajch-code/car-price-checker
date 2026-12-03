@@ -28,6 +28,22 @@ describe('buildOtomotoUrl engine capacity', () => {
   });
 });
 
+describe('buildOtomotoUrl model filter', () => {
+  it('also names the catalog model as a filter, which Otomoto honours when it ignores the path', () => {
+    const url = buildOtomotoUrl({ brand: 'Mercedes-Benz', model: 'Klasa E', modelSlug: 'klasa-e' } as any);
+    expect(params(url).get('search[filter_enum_model]')).toBe('klasa-e');
+    expect(url).toMatch(/\/osobowe\/mercedes-benz\/klasa-e\?/);
+  });
+
+  it('adds no model filter when the catalog cannot place the model', () => {
+    expect(params(buildOtomotoUrl({ brand: 'Mercedes-Benz', model: 'Klasa E' } as any)).get('search[filter_enum_model]')).toBeNull();
+  });
+
+  it('adds no model filter for vans, which are searched by text', () => {
+    expect(params(buildOtomotoUrl({ brand: 'Fiat', model: 'Ducato', modelSlug: 'ducato', category: 'dostawcze' } as any)).get('search[filter_enum_model]')).toBeNull();
+  });
+});
+
 import { withFreshSession } from './otomoto-fetch-scraper';
 describe('withFreshSession', () => {
   it('swaps the sticky session id and keeps the rest', () => {

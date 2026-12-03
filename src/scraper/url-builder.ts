@@ -68,6 +68,16 @@ export function buildOtomotoUrl(params: SearchParams, page: number = 1): string 
     query.set('search[filter_float_mileage:to]', String(to));
   }
 
+  // Model as a filter as well as in the path. In Dec 2026 Otomoto renamed the Mercedes
+  // paths (klasa-e -> e-klasa) and silently ignores the old ones: /mercedes-benz/klasa-e
+  // listed all 17,500 Mercedes, so the 64 newest we read were mostly C-class and GLC thrown
+  // away by the title filter. search[filter_enum_model] takes the catalog slug (the catalog
+  // is read from this very filter) and works whatever the path says. Only with a catalog
+  // slug: a guessed one there can empty the search (glc-klasa as a filter = 0 listings).
+  if (params.modelSlug && section !== 'dostawcze') {
+    query.set('search[filter_enum_model]', params.modelSlug);
+  }
+
   // Generation filter (e.g. gen-e90-2005-2012)
   if (params.generation) {
     query.set('search[filter_enum_generation]', params.generation);
